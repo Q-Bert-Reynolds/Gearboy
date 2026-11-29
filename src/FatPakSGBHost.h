@@ -27,6 +27,7 @@ public:
         bool busy=false,launch=false;
         bool exit=false; // EXIT applied: back to the BIOS once its ACK is echoed (snes/bios.s on the real SNES)
         uint32_t loaded=0,total=0;
+        uint8_t barTop=0,barLines=0,barThumb=0; // SCROLLBAR: the track's top line, its lines (0 none), the thumb's top
         // A module's background (SGBFS_CMD_MAP*): 0 the text, 1 the map under the bars, 2 full screen,
         // | SGBFS_MAP_HIRES for 512x448 (drawn here at half size)
         uint8_t mapMode=0;

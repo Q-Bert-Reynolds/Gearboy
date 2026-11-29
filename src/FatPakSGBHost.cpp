@@ -222,6 +222,9 @@ bool FatPakSGBHost::Commands(Model& m,const uint8_t* p,unsigned n) {
         case SGBFS_CMD_PROGRESS:
             if(len!=8 || LE32(b)>LE32(b+4)) return false;
             m.loaded=LE32(b); m.total=LE32(b+4); break;
+        case SGBFS_CMD_SCROLLBAR: // the 5-line thumb within the track, the track on screen (lines in 256x224's)
+            if(len!=3 || (b[1] && (b[0]+b[1]>224 || b[2]<b[0] || b[2]+5>b[0]+b[1]))) return false;
+            m.barTop=b[0]; m.barLines=b[1]; m.barThumb=b[2]; break;
         case SGBFS_CMD_LAUNCH:
             if(len!=1 || b[0]!=1) return false;
             m.launch=true; break;
