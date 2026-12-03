@@ -13,6 +13,9 @@ public:
     struct Row {
         uint8_t font=0,flags=0,start=0,end=0;
         std::vector<uint8_t> chars,attrs;
+        std::vector<uint8_t> spans; // ROW's tail: other selections, (first, end) columns each
+        unsigned X(unsigned column) const { // a column's pixels from the row's left: the widths before it
+            unsigned x=0; for(unsigned i=0;i<column && i<attrs.size();++i) x+=attrs[i]&15; return x; }
     };
     struct Model {
         std::array<Row,56> rows; // 28, or 56 in TEXT 1
@@ -21,6 +24,7 @@ public:
         std::array<uint16_t,16> palette;
         uint8_t top=0,textRows=28,barFlags=0,oskRows=0;
         uint8_t cursorRow=0,cursorX=0,cursorLook=0;
+        std::vector<uint8_t> carets; // CURSOR's tail: (row, x) each, drawn as the cursor
         uint8_t boxX=0,boxTop=0,boxRows=0,boxHi=255;
         uint16_t boxWidth=0;
         uint8_t oskLayer=0,oskKey=255;

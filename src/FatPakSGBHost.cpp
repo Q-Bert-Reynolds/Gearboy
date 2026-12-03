@@ -166,15 +166,18 @@ bool FatPakSGBHost::Commands(Model& m,const uint8_t* p,unsigned n) {
         case SGBFS_CMD_ROW: {
             unsigned right=m.text?64:248; // TEXT 1: selection in columns, widths unchecked
             if(len<7 || b[0]>=m.Rows() || b[1]>6 || b[2]>1 || b[3]>right || (b[4]!=255 && (b[4]>right || b[4]<b[3])) ||
-               b[5]>64 || len!=7u+b[5]+2u*b[6]) return false;
+               b[5]>64) return false;
+            unsigned ends=7u+b[5]+2u*b[6]; // the runs', then up to SGBFS_ROW_SPANS spans
+            if(len<ends || len>ends+2*SGBFS_ROW_SPANS || (len-ends)&1) return false;
             Row r; r.font=b[1]; r.flags=b[2]; r.start=b[3]; r.end=b[4]; r.chars.assign(b+7,b+7+b[5]);
+            r.spans.assign(b+ends,b+len);
             unsigned width=0;
-            for(unsigned i=7+b[5];i<len;i+=2) {
+            for(unsigned i=7+b[5];i<ends;i+=2) {
                 unsigned count=b[i],attr=b[i+1];
                 if(!count || !(attr&15) || (attr>>4)>14 || r.attrs.size()+count>b[5]) return false;
                 r.attrs.insert(r.attrs.end(),count,uint8_t(attr)); width+=count*(attr&15);
             }
-            if(r.attrs.size()!=b[5] || (width>248 && !m.text)) return false;
+            if(r.attrs.size()!=b[5] || (width>256 && !m.text)) return false;
             m.rows[b[0]]=r; break;
         }
         case SGBFS_CMD_ROW_SAME:
@@ -194,8 +197,9 @@ bool FatPakSGBHost::Commands(Model& m,const uint8_t* p,unsigned n) {
                b[0]+b[1]+bool(b[2]&2)>m.Rows()) return false;
             m.top=b[0]; m.textRows=b[1]; m.barFlags=b[2]; m.oskRows=b[3]; break;
         case SGBFS_CMD_CURSOR:
-            if(len!=3 || b[0]>=m.Rows() || b[2]>2) return false;
-            m.cursorRow=b[0]; m.cursorX=b[1]; m.cursorLook=b[2]; break;
+            if(len<3 || len>3+2*SGBFS_CARETS || !(len&1) || b[0]>=m.Rows() || b[2]>2) return false;
+            for(unsigned i=3;i<len;i+=2) if(b[i]>=m.Rows()) return false;
+            m.cursorRow=b[0]; m.cursorX=b[1]; m.cursorLook=b[2]; m.carets.assign(b+3,b+len); break;
         case SGBFS_CMD_BOX:
             if(len!=5) return false;
             if(!LE16(b+1)) { for(unsigned i=0;i<5;++i) if(b[i]) return false; }
@@ -294,6 +298,8 @@ static void RenderCells(const FatPakSGBHost::Model& m,uint16_t* pixels) {
         else {
             const FatPakSGBHost::Row& row=m.rows[r]; put(row,0,63,0);
             if(row.start!=row.end) for(unsigned x=row.start;x<(row.end==255?64u:row.end);++x) cc[x]=6;
+            for(unsigned i=0;i+1<row.spans.size();i+=2)
+                for(unsigned x=row.spans[i];x<(row.spans[i+1]==255?64u:row.spans[i+1]);++x) cc[x]=6;
         }
         if(m.boxWidth && r>=m.boxTop && r<unsigned(m.boxTop+m.boxRows)) {
             unsigned rel=r-m.boxTop,left=m.boxX/4,right=(m.boxX+m.boxWidth)/4-1;
@@ -305,7 +311,6 @@ static void RenderCells(const FatPakSGBHost::Model& m,uint16_t* pixels) {
             if(rel+1==m.boxRows) frame(260);
             if(rel==m.boxHi) for(unsigned x=left;x<=right;++x) cc[x]=6;
         }
-        if(!r && m.busy) cc[63]=7;
         if(r==55 && m.total) for(unsigned x=0;x<uint64_t(m.loaded)*64/m.total;++x) cc[x]=7;
         static const uint8_t frames[6][8]={{0,0,0,0xFF,0,0,0,0},{0x10,0x10,0x10,0x10,0x10,0x10,0x10,0x10},
             {0,0,0,0x1F,0x10,0x10,0x10,0x10},{0,0,0,0xF0,0x10,0x10,0x10,0x10},{0x10,0x10,0x10,0x1F,0,0,0,0},{0x10,0x10,0x10,0xF0,0,0,0,0}};
@@ -315,6 +320,8 @@ static void RenderCells(const FatPakSGBHost::Model& m,uint16_t* pixels) {
         }
     }
     if(m.cursorLook) for(unsigned y=0;y<4;++y) pixels[(m.cursorRow*4+y)*256+m.cursorX]=m.cursorLook==2?0x7FFF:m.palette[3];
+    for(unsigned i=0;i+1<m.carets.size();i+=2)
+        for(unsigned y=0;y<4;++y) pixels[(m.carets[i]*4+y)*256+m.carets[i+1]]=m.palette[3];
 }
 void FatPakSGBHost::Render(uint16_t* pixels) const {
     const Model& m=m_model;
@@ -349,6 +356,8 @@ void FatPakSGBHost::Render(uint16_t* pixels) const {
         }
         for(unsigned y=0;y<8;++y) for(unsigned px=left;px<right;++px) {
             bool hi=selected || (r.start!=r.end && px>=8u+r.start && (r.end==255 || px<8u+r.end));
+            for(unsigned i=0;i+1<r.spans.size();i+=2)
+                hi=hi || (px>=8u+r.X(r.spans[i]) && (r.spans[i+1]==255 || px<8u+r.X(r.spans[i+1])));
             unsigned a=accent[y][px];
             unsigned color=ink[y][px]?(dim[y][px]?2:(a && (!hi || a==1)?a:3)):(hi?1:0);
             pixels[(row*8+y)*256+px]=m.palette[color];
@@ -408,7 +417,8 @@ void FatPakSGBHost::Render(uint16_t* pixels) const {
     }
     if(m.cursorLook) for(unsigned y=0;y<8;++y)
         pixels[(m.cursorRow*8+y)*256+m.cursorX]=m.cursorLook==2?0x7FFF:m.palette[3];
-    if(m.busy) for(unsigned y=0;y<4;++y) for(unsigned x=248;x<252;++x) pixels[y*256+x]=m.palette[3];
+    for(unsigned i=0;i+1<m.carets.size();i+=2)
+        for(unsigned y=0;y<8;++y) pixels[(m.carets[i]*8+y)*256+m.carets[i+1]]=m.palette[3];
     if(m.total) for(unsigned x=0;x<uint64_t(m.loaded)*256/m.total;++x) pixels[223*256+x]=m.palette[1];
 }
 bool FatPakSGBHost::WritePPM(const std::string& path) const {
