@@ -618,7 +618,7 @@ GB_BarcodeBoyResult GearboyCore::ScanBarcode(const char* barcode)
 
 void GearboyCore::SetIGKBMode(int mode)
 {
-    if (mode < 0 || mode > 2) return;
+    if (mode < 0 || mode > 3) return;
     if (mode == 2) mode = 1; // legacy mouse-only callers select the combined adapter
     if (m_IGKBMode != mode) {
         m_pProcessor->ResetSerialDevice();
@@ -630,7 +630,10 @@ void GearboyCore::SetIGKBMode(int mode)
 }
 int GearboyCore::GetIGKBMode() const { return m_pIGKeyboard ? m_IGKBMode : 0; }
 bool GearboyCore::QueueIGKBKey(u8 hid, bool shift) { return m_pIGKeyboard && m_pIGKeyboard->QueueKey(hid, shift); }
+bool GearboyCore::QueueIGKBKeyEvent(u8 hid, bool down) { return m_pIGKeyboard && m_pIGKeyboard->QueueKeyEvent(hid, down); }
 bool GearboyCore::QueueIGKBMouse(int dx, int dy, u8 buttons) { return m_pIGKeyboard && m_pIGKeyboard->QueueMouse(dx, dy, buttons); }
+bool GearboyCore::QueueIGKBWheel(int wheel) { return m_pIGKeyboard && m_pIGKeyboard->QueueWheel(wheel); }
+bool GearboyCore::QueueIGKBBytes(const u8* bytes, int count) { return m_pIGKeyboard && m_pIGKeyboard->QueueBytes(bytes, count); }
 
 void GearboyCore::SetPS2KeyboardEnabled(bool enabled)
 {
@@ -692,7 +695,7 @@ void GearboyCore::ApplySerialDevice(bool link_connected)
     bool igkb_enabled = !link_connected && m_pCartridge->IsLoadedROM() && m_IGKBMode;
     if (igkb_enabled && !m_pIGKeyboard) {
         m_pProcessor->ResetSerialDevice();
-        m_pIGKeyboard = new IGKeyboard();
+        m_pIGKeyboard = new IGKeyboard(m_IGKBMode == 3);
     } else if (!igkb_enabled && m_pIGKeyboard) {
         m_pProcessor->ResetSerialDevice();
         SafeDelete(m_pIGKeyboard);

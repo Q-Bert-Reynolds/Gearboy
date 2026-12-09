@@ -158,10 +158,13 @@ public:
     bool IsBarcodeBoyEnabled() const;
     GB_BarcodeBoyStatus GetBarcodeBoyStatus() const;
     GB_BarcodeBoyResult ScanBarcode(const char* barcode);
-    void SetIGKBMode(int mode); // 0 off, 1 combined keyboard/mouse; 2 is a legacy alias; exclusive with PS/2
+    void SetIGKBMode(int mode); // 0 off, 1 combined keyboard/mouse (v1 firmware); 2 is a legacy alias; 3 the v2 (raw HID event) firmware; exclusive with PS/2
     int GetIGKBMode() const;
-    bool QueueIGKBKey(u8 hid, bool shift);
+    bool QueueIGKBKey(u8 hid, bool shift); // v1: a press; v2: a press and its release
+    bool QueueIGKBKeyEvent(u8 hid, bool down); // v2 only
     bool QueueIGKBMouse(int dx, int dy, u8 buttons);
+    bool QueueIGKBWheel(int wheel); // v2 only
+    bool QueueIGKBBytes(const u8* bytes, int count); // v2 only: raw stream bytes
     void SetPS2KeyboardEnabled(bool enabled);
     bool IsPS2KeyboardEnabled() const;
     void SetEverdriveEnabled(bool enabled);

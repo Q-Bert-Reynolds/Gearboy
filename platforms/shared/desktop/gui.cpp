@@ -657,6 +657,12 @@ static void main_window(void)
             mouse_buttons = buttons;
         }
         mouse_last = pos;
+        static float wheel = 0; // v2: notches (the v1 firmware has no wheel)
+        if (emu_get_igkb_mode() == 3) {
+            wheel += ImGui::GetIO().MouseWheel;
+            int notches = (int)wheel;
+            if (notches && emu_queue_igkb_wheel(notches)) wheel -= notches;
+        }
     } else {
         if (emu_get_igkb_mode() == 0 || (mouse_buttons && emu_queue_igkb_mouse(0, 0, 0))) mouse_buttons = 0;
         mouse_fraction_x = mouse_fraction_y = 0;

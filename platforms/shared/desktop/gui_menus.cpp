@@ -1181,6 +1181,10 @@ static void menu_input(void)
             emu_set_ps2_keyboard_enabled(!emu_ps2_keyboard_is_enabled());
         if (ImGui::MenuItem("iGKB USB Keyboard / Mouse", nullptr, emu_get_igkb_mode() == 1, !emu_is_rom_loading()))
             emu_set_igkb_mode(emu_get_igkb_mode() == 1 ? 0 : 1);
+        if (ImGui::MenuItem("iGKB v2 USB Keyboard / Mouse", nullptr, emu_get_igkb_mode() == 3, !emu_is_rom_loading()))
+            emu_set_igkb_mode(emu_get_igkb_mode() == 3 ? 0 : 3);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("The adapter with the raw HID event firmware:\nkey presses and releases, modifiers, mouse motion and wheel.");
 
 
         if (ImGui::MenuItem("EverDrive X SD Card", nullptr, emu_everdrive_is_enabled(), !emu_is_rom_loading()))
